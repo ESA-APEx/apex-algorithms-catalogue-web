@@ -53,6 +53,14 @@ export const MIN_MESSAGE_LENGTH = 20; // Discourse's default min_post_length
 export const MAX_MESSAGE_LENGTH = 32000; // Discourse's default max_post_length
 
 const CACHE_TTL_MS = 60 * 1000;
+
+/**
+ * Discourse caches anonymous GET responses for a while, so a thread read right after
+ * a post can miss it. The catalogue already caches reads itself (at most one request
+ * per service per minute), so it skips Discourse's anonymous cache. The request stays
+ * anonymous: this cookie only disables the cache.
+ */
+const BYPASS_ANON_CACHE = { Cookie: "_bypass_cache=true" };
 const MAX_POSTS = 30;
 const AVATAR_SIZE = 48;
 
@@ -166,7 +174,7 @@ export const getDiscussion = async (
   const topic = await forumFetch(
     config,
     `/t/external_id/${encodeURIComponent(externalId)}.json`,
-    { allowNotFound: true },
+    { allowNotFound: true, headers: BYPASS_ANON_CACHE },
     fetcher,
   );
 
@@ -189,7 +197,12 @@ export const getDiscussion = async (
     let posts = loaded;
     if (missingIds.length > 0) {
       const query = missingIds.map((id) => `post_ids[]=${id}`).join("&");
-      const extra = await forumFetch(config, `/t/${topic.id}/posts.json?${query}`, {}, fetcher);
+      const extra = await forumFetch(
+        config,
+        `/t/${topic.id}/posts.json?${query}`,
+        { headers: BYPASS_ANON_CACHE },
+        fetcher,
+      );
       posts = posts.concat(extra.post_stream?.posts || []);
     }
 
@@ -348,8 +361,9 @@ export const postMessage = async ({
   fetcher?: typeof fetch;
 }): Promise<DiscussionTopic | null> => {
   const topicId = await ensureTopic(service, config, catalogueUrl, fetcher);
+  let created: any;
   try {
-    await forumFetch(
+    created = await forumFetch(
       config,
       "/posts.json",
       {
@@ -362,5 +376,20 @@ export const postMessage = async ({
   } finally {
     clearDiscussionCache(service.id);
   }
-  return getDiscussion(service.id, config, fetcher);
+
+  const topic = await getDiscussion(service.id, config, fetcher);
+  // Make sure the visitor sees their own message even if the forum's response
+  // was not up to date yet; the post returned by Discourse has everything needed.
+  if (topic && created?.id && !topic.posts.some((post) => post.id === created.id)) {
+    const merged: DiscussionTopic = {
+      ...topic,
+      messageCount: topic.messageCount + 1,
+      posts: [...topic.posts, toPost(created, topic.url, config.origin)].slice(-MAX_POSTS),
+    };
+    merged.earlierMessageCount = merged.messageCount - merged.posts.length;
+    // Don't cache the merged copy: the next read fetches the forum's real state.
+    clearDiscussionCache(service.id);
+    return merged;
+  }
+  return topic;
 };

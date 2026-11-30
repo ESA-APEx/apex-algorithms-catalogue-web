@@ -128,6 +128,12 @@ describe("getDiscussion", () => {
     expect(discussion?.posts.map((p) => p.id)).toEqual(stream.slice(10));
   });
 
+  it("bypasses the forum's anonymous cache", async () => {
+    const fetcher = mockForum(getTopic({}, 404));
+    await getDiscussion("my_service", config, fetcher);
+    expect(fetcher.mock.calls[0][1].headers).toMatchObject({ Cookie: "_bypass_cache=true" });
+  });
+
   it("caches results", async () => {
     const fetcher = mockForum(getTopic({}, 404));
     await getDiscussion("my_service", config, fetcher);
@@ -200,6 +206,24 @@ describe("postMessage", () => {
     const posts = fetcher.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(posts).toHaveLength(1);
     expect(posts[0][1].headers).toMatchObject({ "User-Api-Key": "user-key" });
+  });
+
+  it("shows the new message even when the forum returns an outdated thread", async () => {
+    // The re-read after posting still returns the thread without the new reply.
+    const fetcher = mockForum(getTopic(topic([post(1, 1, "apex-catalogue"), post(2, 2)])), (url, init) =>
+      init.method === "POST" && url.pathname === "/posts.json"
+        ? respond({ ...post(3, 3), cooked: "<p>My <code>markdown</code> reply</p>" })
+        : undefined,
+    );
+
+    const discussion = await postMessage({ ...args, fetcher });
+
+    expect(discussion?.messageCount).toBe(2);
+    expect(discussion?.posts.map((p) => p.id)).toEqual([2, 3]);
+    expect(discussion?.posts[1].html).toBe("<p>My <code>markdown</code> reply</p>");
+    // The merged copy is not cached: the next read asks the forum again.
+    await getDiscussion("my_service", config, fetcher);
+    expect(fetcher.mock.calls.filter(([, init]) => !init?.method)).toHaveLength(3);
   });
 
   it("uses a topic created concurrently by another instance", async () => {
