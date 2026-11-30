@@ -1,3 +1,5 @@
+import { link } from "fs";
+
 export const featureflag: Record<any, any> = {
   staging: {
     benchmarkStatus: true,
@@ -8,6 +10,7 @@ export const featureflag: Record<any, any> = {
     costAnalysis: true,
     platformProviderFilter: true,
     serviceDiscussion: true,
+    linkExplorer: true,
   },
   production: {
     benchmarkStatus: true,
@@ -18,6 +21,7 @@ export const featureflag: Record<any, any> = {
     costAnalysis: true,
     platformProviderFilter: true,
     serviceDiscussion: false,
+    linkExplorer: false,
   },
   preview: {
     benchmarkStatus: false,
@@ -28,6 +32,7 @@ export const featureflag: Record<any, any> = {
     costAnalysis: false,
     platformProviderFilter: true,
     serviceDiscussion: false,
+    linkExplorer: false,
   },
   default: {
     benchmarkStatus: true,
@@ -38,5 +43,6 @@ export const featureflag: Record<any, any> = {
     costAnalysis: true,
     platformProviderFilter: true,
     serviceDiscussion: true,
+    linkExplorer: true,
   },
 };

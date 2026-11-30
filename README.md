@@ -11,7 +11,7 @@ Follow these steps to start developing the site:
 2. Install the Nodejs with correct version using Volta:
 
 ```sh
-$ volta install node@20.17.0
+$ volta install node@22.23.4
 ```
 
 3. Clone the repository.
@@ -34,6 +34,27 @@ $ npm run dev
 ```
 
 6. Preview the homepage url `https://localhost:4321/algorithms-catalogue` on your browser.
+
+## Catalogue categories
+
+Both catalogue loaders normalize the optional `algorithm.properties.certification`
+metadata defined in
+[the source record schema](https://github.com/ESA-APEx/apex_algorithms/pull/638):
+
+| Source `certification.category` | Loaded `certification.category` | Visitor-facing label |
+| :--- | :--- | :--- |
+| `validated` | `validated` | Validated |
+| `r_and_d` | `r_and_d` | R&D |
+| Missing category or certification metadata | `community_contributed` | Community Contributed |
+
+Category assignments are reviewed during onboarding; the catalogue does not
+infer validation from benchmark presence or results. Funding (`esa` or `other`)
+remains separate in `properties.certification.funding`, defaults to `other` when
+missing, and does not affect the category. Both fields are populated after loading;
+no separate category field is added. No validation document or legacy
+`validation.status` field is required.
+See the [source registration guide](https://github.com/ESA-APEx/apex_algorithms/blob/main/docs/catalogue.md#certification-metadata-and-categories)
+for the metadata and review workflow.
 
 ## UI Testing
 
@@ -89,6 +110,19 @@ Forum settings (admin, once per forum):
 - The category must allow `trust_level_0` to reply, and the APEx team should watch it.
 
 Moderating service topics: deleting a service's topic in Discourse only soft-deletes it, and the deleted topic keeps the service's `external_id`. Visitors then can't start a new discussion for that service from the catalogue; they get a message pointing them to the forum. To allow a new discussion, either recover the topic, or permanently delete it (admins, with the `can permanently delete` site setting enabled). To close a discussion without blocking the service, close or archive the topic instead of deleting it.
+### Build-time configuration
+
+Service detail pages are prerendered when the image is built. `JUPYTER_LITE_BASE_URL`, `PUBLIC_STAGING_BASE_URL`, and `PUBLIC_PRODUCTION_BASE_URL` must therefore be available at build time. The workflow supplies them to both native builds and tests, and forwards them as Docker build arguments. The Dockerfile provides defaults for local builds; override them with `docker build --build-arg NAME=value ...`.
+
+Use the direct `/lab/index.html` URL for `JUPYTER_LITE_BASE_URL`. The JupyterLite root redirect drops the `fromURL` query parameter, preventing the selected notebook from opening.
+
+Changing these values in a Kubernetes ConfigMap does not update generated HTML or browser bundles. Rebuild and deploy the image after changing them. The Docker build currently uses `BUILD_TARGET=production`; preview builds also require the appropriate `BUILD_TARGET` and optionally `PR_NUMBER` before running the build.
+
+Authentication settings (`AUTH_*`, `KEYCLOAK_*`, `BASIC_AUTH_*`) and Parquet settings (`PARQUET_*`) remain server runtime configuration. Supply them through Kubernetes Secrets or ConfigMaps, not Docker build arguments. Never pass authentication secrets into the image build.
+
+### Navigation sync
+
+The navbar, hamburger menu and footer are fetched from https://apex.esa.int/ at runtime (cached in memory for one hour, see `src/lib/main-site-navigation.ts`). If the main website is unreachable, the bundled `NavBar.astro`, `HamburgerMenu.astro` and `Footer.astro` components are used as fallback. These can be refreshed with `npm run download-navbar-footer`.
 
 ## Commands
 
@@ -106,6 +140,7 @@ All commands are run from the root of the project, from a terminal:
 | `npm run test-unit`       | Run unit tests using Vitest                                                                        |
 | `npm run test-e2e`        | Run E2E tests using Playwright                                                                     |
 | `npm run download-source` | Download contents from ESA-APEx/apex_algorithms repository, and store them in `./contents/` folder |
+| `npm run download-navbar-footer` | Refresh the fallback navbar, hamburger menu and footer from https://apex.esa.int/ in `./src/components/` |
 
 ## API Documentation
 

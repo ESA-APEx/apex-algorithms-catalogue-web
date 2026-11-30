@@ -2,16 +2,11 @@ import { formatDate, compareAsc, add as addDate, startOfMonth } from "date-fns";
 import { validateDateParameters } from "@/lib/api-validation";
 
 export const PARQUET_MONTH_COVERAGE =
-  import.meta.env.PARQUET_MONTH_COVERAGE || "2";
+  process.env.PARQUET_MONTH_COVERAGE || "2";
 const PARQUET_FILE_TEMPLATE =
-  import.meta.env.PARQUET_FILE_TEMPLATE ||
+  process.env.PARQUET_FILE_TEMPLATE ||
   "http://localhost:4321/fixtures/benchmarks/[YEAR]-[MONTH].parquet";
-const PARQUET_FILE_EXPIRATION = import.meta.env.PARQUET_FILE_EXPIRATION || "1"; // in hours
-
-const urlExists = async (url: string) => {
-  const result = await fetch(url, { method: "HEAD" });
-  return result.ok;
-};
+const PARQUET_FILE_EXPIRATION = process.env.PARQUET_FILE_EXPIRATION || "1"; // in hours
 
 export const isCacheExpired = () => {
   const now = new Date();
@@ -41,18 +36,26 @@ export const getUrls = async (
     let cursor = new Date(start);
     const endCursor = endDate ? startOfMonth(new Date(endDate)) : now;
     const urls: string[] = [];
+    const failures: string[] = [];
 
     while (compareAsc(endCursor, cursor) >= 0) {
       const url = template
         .replace("[YEAR]", formatDate(cursor, "yyyy"))
         .replace("[MONTH]", formatDate(cursor, "MM"));
 
-      const exists = await urlExists(url);
+      const response = await fetch(url, { method: "HEAD" });
 
-      if (exists) {
+      if (response.ok) {
         urls.push(url);
+      } else {
+        failures.push(`${formatDate(cursor, "yyyy-MM")}: HTTP ${response.status}`);
       }
       cursor = addDate(cursor, { months: 1 });
+    }
+    if (urls.length === 0) {
+      throw new Error(
+        `No benchmark Parquet files found. Source: ${new URL(template).origin}. ${failures.length ? failures.join(", ") : "No months were checked."}`,
+      );
     }
     return urls;
   } else {
