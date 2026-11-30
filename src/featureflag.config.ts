@@ -7,6 +7,7 @@ export const featureflag: Record<any, any> = {
     providerPlatformLogo: true,
     costAnalysis: true,
     platformProviderFilter: true,
+    serviceDiscussion: true,
   },
   production: {
     benchmarkStatus: true,
@@ -16,6 +17,7 @@ export const featureflag: Record<any, any> = {
     providerPlatformLogo: true,
     costAnalysis: true,
     platformProviderFilter: true,
+    serviceDiscussion: false,
   },
   preview: {
     benchmarkStatus: false,
@@ -25,6 +27,7 @@ export const featureflag: Record<any, any> = {
     providerPlatformLogo: true,
     costAnalysis: false,
     platformProviderFilter: true,
+    serviceDiscussion: false,
   },
   default: {
     benchmarkStatus: true,
@@ -34,5 +37,6 @@ export const featureflag: Record<any, any> = {
     providerPlatformLogo: true,
     costAnalysis: true,
     platformProviderFilter: true,
+    serviceDiscussion: true,
   },
 };

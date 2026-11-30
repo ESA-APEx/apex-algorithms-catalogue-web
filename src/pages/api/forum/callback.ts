@@ -1,6 +1,7 @@
 import type { APIRoute } from "astro";
 import { getForumConfig, withBase } from "@/lib/forum/config";
 import { getForumUser } from "@/lib/forum/discussion";
+import { discussionDisabled, isDiscussionEnabled } from "@/lib/forum/http";
 import {
   KEY_COOKIE,
   KEY_MAX_AGE_SECONDS,
@@ -16,6 +17,9 @@ import {
 
 /** Discourse redirects here with the encrypted user API key after the visitor authorised the catalogue. */
 export const GET: APIRoute = async ({ request, cookies, url, redirect }) => {
+  if (!isDiscussionEnabled()) {
+    return discussionDisabled();
+  }
   const pending = unseal<PendingAuthorisation>(cookies.get(PENDING_COOKIE)?.value);
   cookies.delete(PENDING_COOKIE, { path: withBase("/api/forum") });
 

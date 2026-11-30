@@ -1,4 +1,5 @@
 import type { AstroCookies } from "astro";
+import { isFeatureEnabled } from "../featureflag";
 import { KEY_COOKIE, unseal, type ForumCredentials } from "./user-api-key";
 
 export const json = (body: unknown, status = 200, headers: HeadersInit = {}) =>
@@ -36,3 +37,13 @@ export const getCredentials = (cookies: AstroCookies) =>
 
 export const getSiteOrigin = (request: Request) =>
   import.meta.env.SITE ? new URL(import.meta.env.SITE).origin : new URL(request.url).origin;
+
+/**
+ * Whether the `serviceDiscussion` feature flag is on for this build. Uses the site
+ * URL of the build target: behind the reverse proxy the request URL can be the
+ * container's internal address, which matches no environment's base URL.
+ */
+export const isDiscussionEnabled = (siteUrl: string = import.meta.env.SITE ?? "") =>
+  isFeatureEnabled(siteUrl, "serviceDiscussion");
+
+export const discussionDisabled = () => json({ error: "not_found" }, 404);

@@ -66,7 +66,7 @@ To deploy the website, follow these steps:
 
 ### APEx User Forum discussions
 
-Each service page shows its APEx User Forum discussion inline. A forum topic is only created when someone posts the first message about a service, so services nobody discusses don't leave empty topics on the forum.
+Each service page shows its APEx User Forum discussion inline. The feature is behind the `serviceDiscussion` feature flag in `src/featureflag.config.ts`: it is enabled on staging and in local development, and disabled on production and preview. When it is off, the section is not shown and the discussion API routes return 404. A forum topic is only created when someone posts the first message about a service, so services nobody discusses don't leave empty topics on the forum.
 
 - **Reading** uses the forum's public API through `/api/services/{id}/discussion.json`, cached for one minute. The topic is found through its `external_id`: the service ID prefixed with `catalogue-` (see `src/lib/discourse-external-id.mjs`).
 - **Posting** uses Discourse [User API Keys](https://meta.discourse.org/t/user-api-keys-specification/48536). The first time visitors post, they are sent to the forum, sign in with their APEx account (the forum uses the same Keycloak realm), and allow the catalogue to post on their behalf. The resulting key only works for that user. It is stored in an encrypted, HTTP-only cookie (sealed with `AUTH_SECRET`) and can be revoked with "Disconnect" or from the user's forum preferences.

@@ -1,6 +1,11 @@
 import type { APIRoute } from "astro";
 import { getForumConfig, getSafeReturnPath, withBase } from "@/lib/forum/config";
-import { getCredentials, getSiteOrigin } from "@/lib/forum/http";
+import {
+  discussionDisabled,
+  getCredentials,
+  getSiteOrigin,
+  isDiscussionEnabled,
+} from "@/lib/forum/http";
 import {
   PENDING_COOKIE,
   PENDING_MAX_AGE_SECONDS,
@@ -16,6 +21,9 @@ import {
  * catalogue to post on their behalf.
  */
 export const GET: APIRoute = ({ request, cookies, url, redirect }) => {
+  if (!isDiscussionEnabled()) {
+    return discussionDisabled();
+  }
   const config = getForumConfig();
   const returnTo = getSafeReturnPath(url.searchParams.get("return_to"));
   // Reusing the client ID makes Discourse replace the visitor's previous key.

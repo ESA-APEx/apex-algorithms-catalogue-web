@@ -211,11 +211,15 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
           benchmarkScenarios={benchmarkScenarios}
           client:only="react"
         />
-        <ServiceDiscussion
-          serviceId={algorithm.id}
-          serviceTitle={algorithm.properties.title}
-          client:only="react"
-        />
+        {
+          isFeatureEnabled(Astro.url.href, "serviceDiscussion") && (
+            <ServiceDiscussion
+              serviceId={algorithm.id}
+              serviceTitle={algorithm.properties.title}
+              client:only="react"
+            />
+          )
+        }
         <section>
           <h2
             class="text-white text-xl md:text-2xl mb-4 relative inline-flex"
@@ -373,15 +377,19 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
             <div class="text-white mb-1">Last updated</div>
             <div>{getDate(algorithm.properties.updated)}</div>
           </li>
-          <li class="mt-2">
-            <a
-              class="btn btn-secondary !flex items-center justify-center gap-2"
-              href="#discussion"
-            >
-              <MessageSquare className="w-4 h-4" />
-              Discuss this service
-            </a>
-          </li>
+          {
+            isFeatureEnabled(Astro.url.href, "serviceDiscussion") && (
+              <li class="mt-2">
+                <a
+                  class="btn btn-secondary !flex items-center justify-center gap-2"
+                  href="#discussion"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Discuss this service
+                </a>
+              </li>
+            )
+          }
           {
             documentationUrl && (
               <li class="mt-2">

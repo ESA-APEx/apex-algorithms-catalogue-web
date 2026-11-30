@@ -11,8 +11,10 @@ import {
   type ServiceInfo,
 } from "@/lib/forum/discussion";
 import {
+  discussionDisabled,
   getCredentials,
   getSiteOrigin,
+  isDiscussionEnabled,
   isSameOriginRequest,
   json,
 } from "@/lib/forum/http";
@@ -34,6 +36,9 @@ const getService = (id: string | undefined): ServiceInfo | undefined =>
  *     description: Requires a connected forum account. Creates the forum topic when this is the first message.
  */
 export const GET: APIRoute = async ({ params, cookies }) => {
+  if (!isDiscussionEnabled()) {
+    return discussionDisabled();
+  }
   const service = getService(params.id);
   if (!service) {
     return json({ error: "not_found" }, 404);
@@ -62,6 +67,9 @@ export const GET: APIRoute = async ({ params, cookies }) => {
 };
 
 export const POST: APIRoute = async ({ params, request, cookies }) => {
+  if (!isDiscussionEnabled()) {
+    return discussionDisabled();
+  }
   if (
     !isSameOriginRequest(request) ||
     !request.headers.get("content-type")?.startsWith("application/json")
