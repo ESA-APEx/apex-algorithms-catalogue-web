@@ -22,11 +22,11 @@ describe("serviceDiscussion feature flag", () => {
   });
 
   it.each([
-    ["staging", "https://catalogue.dev.example.org", true],
-    ["local development", "http://localhost:4321", true],
-    ["production", "https://catalogue.example.org", false],
-    ["preview", "https://preview.example.org", false],
-  ])("is %s: %s → %s", (_name, siteUrl, expected) => {
-    expect(isDiscussionEnabled(siteUrl)).toBe(expected);
+    ["staging", "https://catalogue.dev.example.org/api/forum/connect", true],
+    ["local development", "http://localhost:4321/api/forum/connect", true],
+    ["production", "https://catalogue.example.org/api/forum/connect", false],
+    ["preview", "https://preview.example.org/apps/my_service", false],
+  ])("is %s: %s → %s", (_name, requestUrl, expected) => {
+    expect(isDiscussionEnabled(requestUrl)).toBe(expected);
   });
 });

@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "./Select";
+import { isFeatureEnabled } from "@/lib/featureflag";
 
 interface WebAppLink {
   href: string;
@@ -18,6 +19,8 @@ interface WebAppLinksProps {
   orderUrl?: string;
   placeholder?: string;
   variant?: "primary" | "secondary";
+  /** Only render when this feature flag is on for the URL in the browser. */
+  feature?: string;
 }
 
 const isGeospatialExplorer = (webApp: WebAppLink) =>
@@ -33,11 +36,13 @@ export const WebAppLinks = ({
   orderUrl,
   placeholder = "Execute service",
   variant = "primary",
+  feature,
 }: WebAppLinksProps) => {
   const variantClass = variant === "primary" ? "btn-primary" : "btn-secondary";
   const [selectedHref, setSelectedHref] = useState("");
 
   if (webApps.length === 0) return null;
+  if (feature && !isFeatureEnabled(window.location.href, feature)) return null;
 
   return (
     <li className="mt-2">

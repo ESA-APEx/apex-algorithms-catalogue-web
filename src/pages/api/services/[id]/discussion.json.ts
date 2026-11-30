@@ -35,8 +35,8 @@ const getService = (id: string | undefined): ServiceInfo | undefined =>
  *     summary: Post a message to the service's discussion as the visitor
  *     description: Requires a connected forum account. Creates the forum topic when this is the first message.
  */
-export const GET: APIRoute = async ({ params, cookies }) => {
-  if (!isDiscussionEnabled()) {
+export const GET: APIRoute = async ({ params, request, cookies }) => {
+  if (!isDiscussionEnabled(request.url)) {
     return discussionDisabled();
   }
   const service = getService(params.id);
@@ -67,7 +67,7 @@ export const GET: APIRoute = async ({ params, cookies }) => {
 };
 
 export const POST: APIRoute = async ({ params, request, cookies }) => {
-  if (!isDiscussionEnabled()) {
+  if (!isDiscussionEnabled(request.url)) {
     return discussionDisabled();
   }
   if (

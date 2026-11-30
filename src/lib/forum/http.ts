@@ -35,15 +35,19 @@ export const isSameOriginRequest = (request: Request): boolean => {
 export const getCredentials = (cookies: AstroCookies) =>
   unseal<ForumCredentials>(cookies.get(KEY_COOKIE)?.value);
 
-export const getSiteOrigin = (request: Request) =>
-  import.meta.env.SITE ? new URL(import.meta.env.SITE).origin : new URL(request.url).origin;
+/**
+ * The public origin the visitor used. Astro's Node adapter builds the request URL
+ * from the X-Forwarded-Proto/-Host headers set by the ingress. The build-time
+ * `SITE` can't be used: one Docker image (built for production) runs on every
+ * environment.
+ */
+export const getSiteOrigin = (request: Request) => new URL(request.url).origin;
 
 /**
- * Whether the `serviceDiscussion` feature flag is on for this build. Uses the site
- * URL of the build target: behind the reverse proxy the request URL can be the
- * container's internal address, which matches no environment's base URL.
+ * Whether the `serviceDiscussion` feature flag is on for the environment the
+ * request was sent to.
  */
-export const isDiscussionEnabled = (siteUrl: string = import.meta.env.SITE ?? "") =>
-  isFeatureEnabled(siteUrl, "serviceDiscussion");
+export const isDiscussionEnabled = (requestUrl: string) =>
+  isFeatureEnabled(requestUrl, "serviceDiscussion");
 
 export const discussionDisabled = () => json({ error: "not_found" }, 404);
