@@ -1,5 +1,4 @@
-# syntax=docker/dockerfile:1.7
-FROM node:20.17-bookworm-slim AS base
+FROM node:22.23.4-bookworm-slim AS base
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y \
@@ -15,12 +14,11 @@ FROM base AS build-deps
 RUN npm install
 
 FROM build-deps AS build
+ARG JUPYTER_LITE_BASE_URL=https://esa-apex.github.io/apex_jupyterlite/lab/index.html
+ARG PUBLIC_STAGING_BASE_URL=https://algorithm-catalogue.dev.apex.esa.int
+ARG PUBLIC_PRODUCTION_BASE_URL=https://algorithm-catalogue.apex.esa.int
 COPY . .
-ARG FORUM_URL
-RUN --mount=type=secret,id=discourse_api_key,env=DISCOURSE_API_KEY \
-    --mount=type=secret,id=discourse_api_username,env=DISCOURSE_API_USERNAME \
-    --mount=type=secret,id=discourse_category_id,env=DISCOURSE_CATEGORY_ID \
-    BUILD_TARGET=production npm run build
+RUN BUILD_TARGET=production npm run build
 
 FROM base AS runtime
 COPY --from=prod-deps /app/node_modules ./node_modules

@@ -64,9 +64,29 @@ To deploy the website, follow these steps:
 > - Prod url: https://algorithm-catalogue.apex.esa.int/
 > - Dev url: https://algorithm-catalogue.dev.apex.esa.int/
 
-### APEx User Forum feedback topics
+### APEx User Forum discussions
 
-The production build synchronizes one Discourse topic per public service using the service record ID as the topic's `external_id`. It creates missing topics, updates titles when services are renamed, and archives topics for removed services. Configure the `DISCOURSE_API_KEY`, `DISCOURSE_API_USERNAME`, and `DISCOURSE_CATEGORY_ID` environment variables locally or as GitHub Actions repository secrets. `FORUM_URL` optionally selects the HTTPS forum base URL and defaults to `https://forum.apex.esa.int`; configure it as a GitHub Actions variable for CI builds. The dedicated category must be created on the forum and watched by the APEx team. The API key is only used by the build-time sync and is not exposed to the generated site.
+Each service page shows its APEx User Forum discussion inline. A forum topic is only created when someone posts the first message about a service, so services nobody discusses don't leave empty topics on the forum.
+
+- **Reading** uses the forum's public API through `/api/services/{id}/discussion.json`, cached for one minute. The topic is found through its `external_id`, which is derived from the service ID.
+- **Posting** uses Discourse [User API Keys](https://meta.discourse.org/t/user-api-keys-specification/48536). The first time visitors post, they are sent to the forum, sign in with their APEx account (the forum uses the same Keycloak realm), and allow the catalogue to post on their behalf. The resulting key only works for that user. It is stored in an encrypted, HTTP-only cookie (sealed with `AUTH_SECRET`) and can be revoked with "Disconnect" or from the user's forum preferences.
+- **Topic creation**: Discourse only accepts `external_id` from a regular API key, so on the first message the catalogue bot (`DISCOURSE_API_USERNAME`) creates the topic in `DISCOURSE_CATEGORY_ID` with a short service description. The visitor's message is then posted as the first reply under their own name. The bot's opening post is not shown inline.
+
+Runtime configuration (environment of the running server, not the build):
+
+| Variable | Description |
+| --- | --- |
+| `FORUM_URL` | HTTPS base URL of the forum. Defaults to `https://forum.apex.esa.int`. |
+| `DISCOURSE_API_KEY` | API key for the bot user, limited to that user, with the granular scope `topics: write`. Without it, visitors can read discussions but starting a new one links to the forum instead. |
+| `DISCOURSE_API_USERNAME` | Username of the bot user, e.g. `apex-catalogue`. |
+| `DISCOURSE_CATEGORY_ID` | Category for new service topics. |
+| `AUTH_SECRET` | Already used by Auth.js. Also encrypts the forum key cookie. |
+
+Forum settings (admin, once per forum):
+
+- `allowed user api auth redirects`: add `https://<catalogue host>/api/forum/callback` for each catalogue environment.
+- `allow user api key scopes`: must include `read`, `write`, and `session_info` (the default).
+- The category must allow `trust_level_0` to reply, and the APEx team should watch it.
 
 ## Commands
 
