@@ -17,7 +17,7 @@ import {
 
 /** Discourse redirects here with the encrypted user API key after the visitor authorised the catalogue. */
 export const GET: APIRoute = async ({ request, cookies, url, redirect }) => {
-  if (!isDiscussionEnabled()) {
+  if (!isDiscussionEnabled(request.url)) {
     return discussionDisabled();
   }
   const pending = unseal<PendingAuthorisation>(cookies.get(PENDING_COOKIE)?.value);

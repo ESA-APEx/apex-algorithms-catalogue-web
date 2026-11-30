@@ -21,7 +21,7 @@ import {
  * catalogue to post on their behalf.
  */
 export const GET: APIRoute = ({ request, cookies, url, redirect }) => {
-  if (!isDiscussionEnabled()) {
+  if (!isDiscussionEnabled(request.url)) {
     return discussionDisabled();
   }
   const config = getForumConfig();

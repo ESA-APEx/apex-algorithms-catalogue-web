@@ -11,6 +11,7 @@ import {
 import { Spinner } from "./Spinner";
 import { toast } from "@/lib/toast";
 import { withBase } from "@/lib/forum/config";
+import { isFeatureEnabled } from "@/lib/featureflag";
 import type { DiscussionTopic } from "@/lib/forum/discussion";
 
 const MIN_MESSAGE_LENGTH = 20;
@@ -31,7 +32,16 @@ interface ServiceDiscussionProps {
 const discussionUrl = (serviceId: string) =>
   withBase(`/api/services/${encodeURIComponent(serviceId)}/discussion.json`);
 
-export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussionProps) => {
+/**
+ * The service page is prerendered by a production build that runs on every
+ * environment, so the feature flag is checked in the browser.
+ */
+export const ServiceDiscussion = (props: ServiceDiscussionProps) =>
+  isFeatureEnabled(window.location.href, "serviceDiscussion") ? (
+    <ServiceDiscussionPanel {...props} />
+  ) : null;
+
+const ServiceDiscussionPanel = ({ serviceId, serviceTitle }: ServiceDiscussionProps) => {
   const [data, setData] = useState<DiscussionResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [message, setMessage] = useState("");
