@@ -77,9 +77,9 @@ Runtime configuration (environment of the running server, not the build):
 | Variable | Description |
 | --- | --- |
 | `FORUM_URL` | HTTPS base URL of the forum. Defaults to `https://forum.apex.esa.int`. |
-| `DISCOURSE_API_KEY` | API key for the bot user, limited to that user, with the granular scope `topics: write`. Without it, visitors can read discussions but starting a new one links to the forum instead. |
+| `DISCOURSE_API_KEY` | API key for the bot user, limited to that user, with the granular scope `topics: write`. Without it, visitors can read discussions, and starting a new one opens the forum's composer with the title and category prefilled. |
 | `DISCOURSE_API_USERNAME` | Username of the bot user, e.g. `apex-catalogue`. |
-| `DISCOURSE_CATEGORY_ID` | Category for new service topics. |
+| `DISCOURSE_CATEGORY_ID` | Category for new service topics. Also preselected when the forum's own composer is used as a fallback. |
 | `AUTH_SECRET` | Already used by Auth.js. Also encrypts the forum key cookie. |
 
 Forum settings (admin, once per forum):
@@ -87,6 +87,8 @@ Forum settings (admin, once per forum):
 - `allowed user api auth redirects`: add `https://<catalogue host>/api/forum/callback` for each catalogue environment.
 - `allow user api key scopes`: must include `read`, `write`, and `session_info` (the default).
 - The category must allow `trust_level_0` to reply, and the APEx team should watch it.
+
+Moderating service topics: deleting a service's topic in Discourse only soft-deletes it, and the deleted topic keeps the service's `external_id`. Visitors then can't start a new discussion for that service from the catalogue; they get a message pointing them to the forum. To allow a new discussion, either recover the topic, or permanently delete it (admins, with the `can permanently delete` site setting enabled). To close a discussion without blocking the service, close or archive the topic instead of deleting it.
 
 ## Commands
 

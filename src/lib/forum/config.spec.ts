@@ -7,6 +7,14 @@ describe("getForumConfig", () => {
     expect(getForumConfig({})).toEqual({ origin: "https://forum.apex.esa.int" });
   });
 
+  it("reads the category without bot credentials", () => {
+    expect(getForumConfig({ DISCOURSE_CATEGORY_ID: "5" })).toEqual({
+      origin: "https://forum.apex.esa.int",
+      categoryId: 5,
+    });
+    expect(getForumConfig({ DISCOURSE_CATEGORY_ID: "abc" }).categoryId).toBeUndefined();
+  });
+
   it("reads the bot credentials", () => {
     expect(
       getForumConfig({
@@ -17,6 +25,7 @@ describe("getForumConfig", () => {
       }),
     ).toEqual({
       origin: "https://forum.dev.apex.esa.int",
+      categoryId: 5,
       bot: { apiKey: "key", apiUsername: "apex-catalogue", categoryId: 5 },
     });
   });

@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { MessageSquare, SquareArrowOutUpRight } from "lucide-react";
+import {
+  Lock,
+  MessageSquare,
+  MessageSquarePlus,
+  Send,
+  SquareArrowOutUpRight,
+  TriangleAlert,
+} from "lucide-react";
 import { Spinner } from "./Spinner";
 import { toast } from "@/lib/toast";
 import { withBase } from "@/lib/forum/config";
@@ -10,6 +17,7 @@ const MIN_MESSAGE_LENGTH = 20;
 
 interface DiscussionResponse {
   forumUrl: string;
+  categoryId: number | null;
   canStart: boolean;
   viewer: { connected: boolean; username: string | null };
   topic: DiscussionTopic | null;
@@ -29,6 +37,8 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
   const [message, setMessage] = useState("");
   const [posting, setPosting] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  // True when the message can't be posted from the catalogue but can on the forum itself.
+  const [offerForum, setOfferForum] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -51,6 +61,7 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
     event.preventDefault();
     setPosting(true);
     setErrors([]);
+    setOfferForum(false);
     try {
       const response = await fetch(discussionUrl(serviceId), {
         method: "POST",
@@ -69,13 +80,16 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
         setErrors(
           body.errors?.length
             ? body.errors
-            : ["The forum could not be reached. Please try again later."],
+            : ["The APEx User Forum could not be reached. Your message was not posted; please try again later."],
         );
+        setOfferForum(["topic_unavailable", "not_configured"].includes(body.error));
         return;
       }
       setData((current) => current && { ...current, topic: body.topic });
       setMessage("");
       toast.success("Your message was posted to the APEx User Forum.");
+    } catch {
+      setErrors(["Your message could not be sent. Check your connection and try again."]);
     } finally {
       setPosting(false);
     }
@@ -98,12 +112,106 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
   const topic = data?.topic;
   const forumUrl = topic?.url ?? data?.forumUrl;
   const closed = topic && (topic.closed || topic.archived);
-  const newTopicUrl =
+  const newTopicUrl = (text = "") =>
     data &&
     `${data.forumUrl}/new-topic?${new URLSearchParams({
       title: `${serviceTitle} - APEx Service Feedback`,
-      body: `${window.location.href}\n\n`,
+      body: `${window.location.origin}${window.location.pathname}\n\n${text}`,
+      // Preselects the configured category in the forum's composer.
+      ...(data.categoryId ? { category_id: String(data.categoryId) } : {}),
     })}`;
+
+  const hasMessages = Boolean(topic && topic.messageCount > 0);
+  const remaining = Math.max(MIN_MESSAGE_LENGTH - message.trim().length, 0);
+  // The site-wide .btn:disabled style falls back to Bootstrap blue; keep the teal and dim it.
+  const primaryButton =
+    "btn btn-primary !inline-flex items-center justify-center gap-2 font-bold disabled:!bg-brand-teal-50 disabled:!opacity-40 disabled:cursor-not-allowed";
+  const errorList = errors.length > 0 && (
+    <div
+      className="flex gap-3 rounded-lg border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100"
+      role="alert"
+    >
+      <TriangleAlert className="w-4 h-4 mt-0.5 shrink-0 text-red-300" />
+      <div className="flex flex-col gap-2">
+        {errors.map((error) => (
+          <p key={error}>{error}</p>
+        ))}
+        {offerForum && data && (
+          <a
+            className="inline-flex items-center gap-1 self-start font-medium text-white underline hover:no-underline"
+            href={newTopicUrl(message) || data.forumUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Start a topic on the forum with your message
+            <SquareArrowOutUpRight className="w-3 h-3" />
+          </a>
+        )}
+      </div>
+    </div>
+  );
+
+  const composer = !data ? null : closed ? (
+    <p className="flex items-center gap-2 text-sm text-brand-gray-50">
+      <Lock className="w-4 h-4" />
+      This discussion is closed.
+    </p>
+  ) : !topic && !data.canStart ? (
+    <a className={primaryButton} href={newTopicUrl() || data.forumUrl} target="_blank" rel="noopener noreferrer">
+      Start a discussion on the forum
+      <SquareArrowOutUpRight className="w-4 h-4" />
+    </a>
+  ) : data.viewer.connected ? (
+    <form onSubmit={submit} className="flex w-full flex-col gap-2">
+      <label htmlFor="discussion-message" className="text-sm text-white">
+        {hasMessages ? "Your reply" : "Your message"}
+      </label>
+      <textarea
+        id="discussion-message"
+        className="block w-full min-h-32 resize-y rounded-lg border border-white/15 bg-black/20 px-4 py-3 text-sm leading-relaxed text-white placeholder:text-brand-gray-50 transition-colors focus-visible:outline-none focus-visible:border-brand-teal-50 focus-visible:ring-1 focus-visible:ring-brand-teal-50 disabled:opacity-60"
+        placeholder={hasMessages ? "Write a reply…" : "Ask a question or share your feedback…"}
+        value={message}
+        onChange={(event) => setMessage(event.target.value)}
+        disabled={posting}
+        aria-describedby="discussion-message-hint"
+      />
+      <p id="discussion-message-hint" className="text-xs text-brand-gray-50">
+        {remaining > 0
+          ? `${remaining} more character${remaining === 1 ? "" : "s"} needed`
+          : "Markdown is supported. Your message is posted publicly on the APEx User Forum."}
+      </p>
+      {errorList}
+      <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
+        <span className="text-sm text-brand-gray-50">
+          Posting as <span className="text-white">@{data.viewer.username}</span>
+          <span className="mx-2">·</span>
+          <button type="button" className="underline hover:text-white" onClick={disconnect}>
+            Disconnect
+          </button>
+        </span>
+        <button
+          type="submit"
+          className={`${primaryButton} self-start sm:self-auto`}
+          disabled={posting || remaining > 0}
+        >
+          <Send className="w-4 h-4" />
+          {posting ? "Posting…" : hasMessages ? "Post reply" : "Start discussion"}
+        </button>
+      </div>
+    </form>
+  ) : (
+    <div className={`flex flex-col gap-3 ${hasMessages ? "items-start" : "items-center text-center"}`}>
+      {errorList}
+      <a className={primaryButton} href={connectUrl()}>
+        <MessageSquarePlus className="w-4 h-4" />
+        {hasMessages ? "Join the discussion" : "Start the discussion"}
+      </a>
+      <p className="text-xs text-brand-gray-50 max-w-md">
+        Sign in with your APEx account. The first time, you allow the catalogue
+        to post on the APEx User Forum on your behalf.
+      </p>
+    </div>
+  );
 
   return (
     <section className="text-white mb-10" data-testid="service-discussion">
@@ -115,39 +223,57 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
         community and the service provider on the APEx User Forum.
       </p>
 
-      {!data && !failed && <Spinner />}
-
-      {failed && (
-        <p className="text-brand-gray-50">
-          The discussion could not be loaded right now.{" "}
-          <a className="underline hover:text-white" href={data?.forumUrl ?? "https://forum.apex.esa.int"} target="_blank" rel="noopener noreferrer">
-            Visit the APEx User Forum
-          </a>
-          .
-        </p>
-      )}
-
-      {data && (
-        <>
-          <div className="flex items-center justify-between gap-4 mb-4 text-sm text-brand-gray-50">
-            <span className="flex items-center gap-2">
-              <MessageSquare className="w-4 h-4" />
-              {topic && topic.messageCount > 0
-                ? `${topic.messageCount} message${topic.messageCount === 1 ? "" : "s"}`
+      <div className="bg-white/5 rounded-lg border border-white/10">
+        <div className="flex items-center justify-between gap-4 px-5 py-3 border-b border-white/10 text-sm text-brand-gray-50">
+          <span className="flex items-center gap-2">
+            <MessageSquare className="w-4 h-4" />
+            {!data
+              ? "Loading discussion…"
+              : hasMessages
+                ? `${topic!.messageCount} message${topic!.messageCount === 1 ? "" : "s"}`
                 : "No messages yet"}
-            </span>
-            {forumUrl && (
-              <a
-                className="flex items-center gap-1 hover:text-white"
-                href={forumUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                View on APEx User Forum
-                <SquareArrowOutUpRight className="w-3 h-3" />
+          </span>
+          {forumUrl && (
+            <a
+              className="flex items-center gap-1 hover:text-white"
+              href={forumUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View on forum
+              <SquareArrowOutUpRight className="w-3 h-3" />
+            </a>
+          )}
+        </div>
+
+        <div className="p-5">
+          {!data && !failed && (
+            <div className="flex justify-center py-6">
+              <Spinner />
+            </div>
+          )}
+
+          {failed && (
+            <p className="text-brand-gray-50 text-center py-6">
+              The discussion could not be loaded right now.{" "}
+              <a className="underline hover:text-white" href="https://forum.apex.esa.int" target="_blank" rel="noopener noreferrer">
+                Visit the APEx User Forum
               </a>
-            )}
-          </div>
+              .
+            </p>
+          )}
+
+          {data && !hasMessages && (
+            <div className="flex flex-col items-center text-center pt-4 pb-6">
+              <div className="flex items-center justify-center w-12 h-12 rounded-full bg-brand-teal-50/15 text-brand-teal-50 mb-3">
+                <MessageSquare className="w-6 h-6" />
+              </div>
+              <p className="text-white font-medium">Be the first to start a discussion</p>
+              <p className="text-sm text-brand-gray-50">
+                Ask a question, report an issue or share how you use this service.
+              </p>
+            </div>
+          )}
 
           {topic && topic.earlierMessageCount > 0 && (
             <a
@@ -162,12 +288,9 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
           )}
 
           {topic && topic.posts.length > 0 && (
-            <ol className="flex flex-col gap-4 mb-6">
+            <ol className="flex flex-col divide-y divide-white/10 mb-6">
               {topic.posts.map((post) => (
-                <li
-                  key={post.id}
-                  className="flex gap-3 border border-brand-teal-70 rounded-lg p-4"
-                >
+                <li key={post.id} className="flex gap-3 py-4 first:pt-0">
                   <img
                     src={post.avatarUrl}
                     alt=""
@@ -178,9 +301,7 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2 text-sm mb-1">
-                      <span className="text-white font-medium">
-                        {post.name || post.username}
-                      </span>
+                      <span className="text-white font-medium">{post.name || post.username}</span>
                       <span className="text-brand-gray-50">@{post.username}</span>
                       <a
                         className="text-brand-gray-50 hover:text-white ml-auto"
@@ -193,7 +314,7 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
                       </a>
                     </div>
                     <div
-                      className="prose prose-sm prose-invert max-w-full break-words prose-img:inline prose-img:my-0"
+                      className="prose prose-sm prose-invert max-w-full break-words prose-img:inline prose-img:my-0 prose-a:text-brand-teal-50"
                       dangerouslySetInnerHTML={{ __html: post.html }}
                     />
                   </div>
@@ -202,75 +323,21 @@ export const ServiceDiscussion = ({ serviceId, serviceTitle }: ServiceDiscussion
             </ol>
           )}
 
-          {closed ? (
-            <p className="text-brand-gray-50">This discussion is closed.</p>
-          ) : !topic && !data.canStart ? (
-            <a
-              className="btn btn-secondary inline-flex items-center gap-2"
-              href={newTopicUrl || data.forumUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+          {composer && (
+            // The form and closed notice span the card below a divider; the sign-in
+            // call to action stays centred under the empty state.
+            <div
+              className={
+                hasMessages || data?.viewer.connected || closed
+                  ? "w-full pt-5 border-t border-white/10"
+                  : "w-full"
+              }
             >
-              Start a discussion on the forum
-              <SquareArrowOutUpRight className="w-4 h-4" />
-            </a>
-          ) : data.viewer.connected ? (
-            <form onSubmit={submit} className="flex flex-col gap-3">
-              <label htmlFor="discussion-message" className="sr-only">
-                Your message
-              </label>
-              <textarea
-                id="discussion-message"
-                className="w-full min-h-28 rounded-md border border-brand-teal-70 bg-brand-teal-80 p-3 text-sm text-white placeholder:text-brand-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-teal-50"
-                placeholder={
-                  topic && topic.messageCount > 0
-                    ? "Write a reply…"
-                    : "Start the discussion: ask a question or share feedback…"
-                }
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-                disabled={posting}
-              />
-              {errors.length > 0 && (
-                <ul className="text-sm text-red-400" role="alert">
-                  {errors.map((error) => (
-                    <li key={error}>{error}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-brand-gray-50">
-                <span>
-                  Posting as <span className="text-white">@{data.viewer.username}</span> ·{" "}
-                  <button type="button" className="underline hover:text-white" onClick={disconnect}>
-                    Disconnect
-                  </button>
-                </span>
-                <button
-                  type="submit"
-                  className="btn btn-secondary"
-                  disabled={posting || message.trim().length < MIN_MESSAGE_LENGTH}
-                  title={`At least ${MIN_MESSAGE_LENGTH} characters`}
-                >
-                  {posting ? "Posting…" : "Post to forum"}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="flex flex-col gap-2 items-start">
-              {errors.length > 0 && (
-                <p className="text-sm text-red-400" role="alert">{errors[0]}</p>
-              )}
-              <a className="btn btn-secondary" href={connectUrl()}>
-                {topic && topic.messageCount > 0 ? "Join the discussion" : "Start the discussion"}
-              </a>
-              <p className="text-sm text-brand-gray-50">
-                You sign in with your APEx account and, the first time, allow the
-                catalogue to post on the forum on your behalf.
-              </p>
+              {composer}
             </div>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </section>
   );
 };

@@ -227,6 +227,40 @@ describe("postMessage", () => {
     expect(JSON.parse(userPost![1].body).topic_id).toBe(42);
   });
 
+  it("reports a service whose external_id belongs to a deleted topic", async () => {
+    // Deleted topics are hidden from lookups but keep their external_id.
+    const fetcher = mockForum(getTopic({}, 404), (url, init) =>
+      init.method === "POST" && url.pathname === "/posts.json"
+        ? respond({ errors: ["External has already been taken"] }, 422)
+        : undefined,
+    );
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(postMessage({ ...args, fetcher })).rejects.toMatchObject({
+      status: 409,
+      code: "topic_reserved",
+    });
+    expect(error).toHaveBeenCalledWith(expect.stringContaining("belongs to a deleted topic"));
+    // The visitor's message is not posted when the topic could not be created.
+    expect(fetcher.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+    error.mockRestore();
+  });
+
+  it("reports other topic creation failures", async () => {
+    const fetcher = mockForum(getTopic({}, 404), (url, init) =>
+      init.method === "POST" && url.pathname === "/posts.json"
+        ? respond({ errors: ["You are not permitted to create a topic in this category"] }, 403)
+        : undefined,
+    );
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(postMessage({ ...args, fetcher })).rejects.toMatchObject({
+      status: 502,
+      code: "topic_creation_failed",
+    });
+    error.mockRestore();
+  });
+
   it("does not create topics without bot credentials", async () => {
     const fetcher = mockForum(getTopic({}, 404));
     await expect(

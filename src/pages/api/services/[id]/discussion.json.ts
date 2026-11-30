@@ -50,6 +50,7 @@ export const GET: APIRoute = async ({ params, cookies }) => {
     const topic = await getDiscussion(service.id, config);
     return json({
       forumUrl: config.origin,
+      categoryId: config.categoryId ?? null,
       canStart: Boolean(config.bot),
       viewer,
       topic,
@@ -116,22 +117,74 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
     });
     return json({ topic }, 201);
   } catch (error) {
+    // Messages are shown to the visitor as-is, so they explain what happened and
+    // what to do next. Technical details are logged where the error happens.
     if (error instanceof ForumError) {
+      if (error.code === "topic_reserved") {
+        return json(
+          {
+            error: "topic_unavailable",
+            errors: [
+              "A discussion for this service was removed from the APEx User Forum, so a new one can't be started here yet. Please start a topic on the forum instead, or ask the APEx team to restore the discussion.",
+            ],
+          },
+          409,
+        );
+      }
+      if (error.code === "topic_creation_failed") {
+        return json(
+          {
+            error: "topic_unavailable",
+            errors: [
+              "The discussion could not be created on the APEx User Forum. Please try again later, or start a topic on the forum instead.",
+            ],
+          },
+          502,
+        );
+      }
       if (error.status === 403) {
         // The key was revoked on the forum, or the topic is closed for this user.
         return json(
-          { error: "forbidden", errors: error.errors.length ? error.errors : ["The forum did not allow this message."] },
+          {
+            error: "forbidden",
+            errors: [
+              error.errors[0] ??
+                "The APEx User Forum did not accept your message. The discussion may be closed, or your forum account may not be allowed to post yet.",
+            ],
+          },
           403,
         );
       }
       if (error.status === 422 || error.status === 429) {
-        return json({ error: "rejected", errors: error.errors }, error.status);
+        // Discourse's own validation and rate-limit messages, e.g. "Body is too similar
+        // to what you recently posted" or "You've performed this action too many times".
+        return json(
+          {
+            error: "rejected",
+            errors: error.errors.length
+              ? error.errors.map((message) => `The forum did not accept your message: ${message}`)
+              : ["The forum did not accept your message. Please change it and try again."],
+          },
+          error.status,
+        );
       }
       if (error.status === 503) {
-        return json({ error: "not_configured" }, 503);
+        return json(
+          {
+            error: "not_configured",
+            errors: ["Starting discussions from the catalogue is not available right now. Please start a topic on the forum instead."],
+          },
+          503,
+        );
       }
     }
     console.error(`Posting to the forum discussion for ${service.id} failed:`, error);
-    return json({ error: "forum_unavailable" }, 502);
+    return json(
+      {
+        error: "forum_unavailable",
+        errors: ["The APEx User Forum could not be reached. Your message was not posted; please try again later."],
+      },
+      502,
+    );
   }
 };

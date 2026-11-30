@@ -37,10 +37,17 @@ export class ForumError extends Error {
     message: string,
     public status: number,
     public errors: string[] = [],
+    /** Set when the error happened while the bot created the service's topic. */
+    public code?: "topic_reserved" | "topic_creation_failed",
   ) {
     super(message);
   }
 }
+
+const isExternalIdTaken = (error: unknown) =>
+  error instanceof ForumError &&
+  error.status === 422 &&
+  error.errors.some((message) => /external.*(taken|exists)/i.test(message));
 
 export const MIN_MESSAGE_LENGTH = 20; // Discourse's default min_post_length
 export const MAX_MESSAGE_LENGTH = 32000; // Discourse's default max_post_length
@@ -300,7 +307,17 @@ const ensureTopic = async (
       if (topic) {
         return topic.id;
       }
-      throw error;
+      const details = error instanceof ForumError ? error.errors.join("; ") || error.message : String(error);
+      if (isExternalIdTaken(error)) {
+        // A deleted topic keeps its external_id: Discourse hides it from lookups but
+        // still enforces uniqueness. It must be recovered or permanently deleted.
+        console.error(
+          `Forum topic for ${service.id} cannot be created: external_id "${getDiscourseExternalId(service.id)}" belongs to a deleted topic (${details})`,
+        );
+        throw new ForumError(details, 409, [], "topic_reserved");
+      }
+      console.error(`Creating the forum topic for ${service.id} failed: ${details}`);
+      throw new ForumError(details, 502, [], "topic_creation_failed");
     } finally {
       pendingTopics.delete(service.id);
     }

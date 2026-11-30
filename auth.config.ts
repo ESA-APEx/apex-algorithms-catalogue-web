@@ -3,7 +3,8 @@ import { defineConfig } from "auth-astro";
 import Keycloak from "@auth/core/providers/keycloak";
 import type { FullAuthConfig } from "auth-astro/src/config";
 
-dotenv.config();
+// .env.local (not committed) takes precedence over .env for local secrets.
+dotenv.config({ path: [".env.local", ".env"] });
 
 export const config: FullAuthConfig = {
   providers: [
