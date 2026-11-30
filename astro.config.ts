@@ -7,7 +7,8 @@ import auth from "auth-astro";
 import markdownIntegration from "@astropub/md";
 import { RemarkNormalizeHeadings } from "./src/remark-plugins/normalize-headings";
 
-dotenv.config();
+// .env.local (not committed) takes precedence over .env for local secrets.
+dotenv.config({ path: [".env.local", ".env"] });
 
 const PREVIEW_BASE_PATH = (
   process.env.PUBLIC_PREVIEW_BASE_PATH ?? ""

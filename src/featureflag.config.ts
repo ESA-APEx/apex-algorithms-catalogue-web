@@ -9,6 +9,7 @@ export const featureflag: Record<any, any> = {
     providerPlatformLogo: true,
     costAnalysis: true,
     platformProviderFilter: true,
+    serviceDiscussion: true,
     linkExplorer: true,
   },
   production: {
@@ -19,6 +20,7 @@ export const featureflag: Record<any, any> = {
     providerPlatformLogo: true,
     costAnalysis: true,
     platformProviderFilter: true,
+    serviceDiscussion: false,
     linkExplorer: false,
   },
   preview: {
@@ -29,6 +31,7 @@ export const featureflag: Record<any, any> = {
     providerPlatformLogo: true,
     costAnalysis: false,
     platformProviderFilter: true,
+    serviceDiscussion: false,
     linkExplorer: false,
   },
   default: {
@@ -39,6 +42,7 @@ export const featureflag: Record<any, any> = {
     providerPlatformLogo: true,
     costAnalysis: true,
     platformProviderFilter: true,
+    serviceDiscussion: true,
     linkExplorer: true,
   },
 };

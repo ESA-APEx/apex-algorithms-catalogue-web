@@ -85,6 +85,31 @@ To deploy the website, follow these steps:
 > - Prod url: https://algorithm-catalogue.apex.esa.int/
 > - Dev url: https://algorithm-catalogue.dev.apex.esa.int/
 
+### APEx User Forum discussions
+
+Each service page shows its APEx User Forum discussion inline. The feature is behind the `serviceDiscussion` feature flag in `src/featureflag.config.ts`: it is enabled on staging and in local development, and disabled on production and preview. When it is off, the section is not shown and the discussion API routes return 404. A forum topic is only created when someone posts the first message about a service, so services nobody discusses don't leave empty topics on the forum.
+
+- **Reading** uses the forum's public API through `/api/services/{id}/discussion.json`, cached for one minute. The topic is found through its `external_id`: the service ID prefixed with `catalogue-` (see `src/lib/discourse-external-id.mjs`).
+- **Posting** uses Discourse [User API Keys](https://meta.discourse.org/t/user-api-keys-specification/48536). The first time visitors post, they are sent to the forum, sign in with their APEx account (the forum uses the same Keycloak realm), and allow the catalogue to post on their behalf. The resulting key only works for that user. It is stored in an encrypted, HTTP-only cookie (sealed with `AUTH_SECRET`) and can be revoked with "Disconnect" or from the user's forum preferences.
+- **Topic creation**: Discourse only accepts `external_id` from a regular API key, so on the first message the catalogue bot (`DISCOURSE_API_USERNAME`) creates the topic in `DISCOURSE_CATEGORY_ID` with a short service description. The visitor's message is then posted as the first reply under their own name. The bot's opening post is not shown inline.
+
+Runtime configuration (environment of the running server, not the build):
+
+| Variable | Description |
+| --- | --- |
+| `FORUM_URL` | HTTPS base URL of the forum. Defaults to `https://forum.apex.esa.int`. |
+| `DISCOURSE_API_KEY` | API key for the bot user, limited to that user, with the granular scope `topics: write`. Without it, visitors can read discussions, and starting a new one opens the forum's composer with the title and category prefilled. |
+| `DISCOURSE_API_USERNAME` | Username of the bot user, e.g. `apex-catalogue`. |
+| `DISCOURSE_CATEGORY_ID` | Category for new service topics. Also preselected when the forum's own composer is used as a fallback. |
+| `AUTH_SECRET` | Already used by Auth.js. Also encrypts the forum key cookie. |
+
+Forum settings (admin, once per forum):
+
+- `allowed user api auth redirects`: add `https://<catalogue host>/api/forum/callback` for each catalogue environment.
+- `allow user api key scopes`: must include `read`, `write`, and `session_info` (the default).
+- The category must allow `trust_level_0` to reply, and the APEx team should watch it.
+
+Moderating service topics: deleting a service's topic in Discourse only soft-deletes it, and the deleted topic keeps the service's `external_id`. Visitors then can't start a new discussion for that service from the catalogue; they get a message pointing them to the forum. To allow a new discussion, either recover the topic, or permanently delete it (admins, with the `can permanently delete` site setting enabled). To close a discussion without blocking the service, close or archive the topic instead of deleting it.
 ### Build-time configuration
 
 Service detail pages are prerendered when the image is built. `JUPYTER_LITE_BASE_URL`, `PUBLIC_STAGING_BASE_URL`, and `PUBLIC_PRODUCTION_BASE_URL` must therefore be available at build time. The workflow supplies them to both native builds and tests, and forwards them as Docker build arguments. The Dockerfile provides defaults for local builds; override them with `docker build --build-arg NAME=value ...`.

@@ -3,6 +3,7 @@ import { Markdown } from "@astropub/md";
 import {
   Globe,
   Mail,
+  MessageSquare,
   SquareArrowOutUpRight,
   TriangleAlert,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import type { InferGetStaticPropsType, GetStaticPaths } from "astro";
 import type { ToCElement } from "../../types/models/catalogue";
 import { type Algorithm, AlgorithmType } from "../../types/models/algorithm";
 import { isFeatureEnabled } from "@/lib/featureflag";
+import { ServiceDiscussion } from "../../components/react/ServiceDiscussion";
 
 export const prerender = true;
 
@@ -222,6 +224,15 @@ const linkExplorerEnabled = isFeatureEnabled(
           benchmarkScenarios={benchmarkScenarios}
           client:only="react"
         />
+        {
+          isFeatureEnabled(Astro.url.href, "serviceDiscussion") && (
+            <ServiceDiscussion
+              serviceId={algorithm.id}
+              serviceTitle={algorithm.properties.title}
+              client:only="react"
+            />
+          )
+        }
         <section>
           <h2
             class="text-white text-xl md:text-2xl mb-4 relative inline-flex"
@@ -379,6 +390,19 @@ const linkExplorerEnabled = isFeatureEnabled(
             <div class="text-white mb-1">Last updated</div>
             <div>{getDate(algorithm.properties.updated)}</div>
           </li>
+          {
+            isFeatureEnabled(Astro.url.href, "serviceDiscussion") && (
+              <li class="mt-2">
+                <a
+                  class="btn btn-secondary !flex items-center justify-center gap-2"
+                  href="#discussion"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Discuss this service
+                </a>
+              </li>
+            )
+          }
           {
             documentationUrl && (
               <li class="mt-2">

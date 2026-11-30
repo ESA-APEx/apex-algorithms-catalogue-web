@@ -40,6 +40,7 @@ terraform.tfstate.backup
 # generated files
 acl-mapping.json
 benchmark-mapping.json
+service-index.json
 
 # environment files
 .env*
