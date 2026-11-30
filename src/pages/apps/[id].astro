@@ -382,7 +382,8 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
             <div class="text-white mb-1">Last updated</div>
             <div>{getDate(algorithm.properties.updated)}</div>
           </li>
-          <li class="mt-2" data-feature="serviceDiscussion" hidden>
+          <template data-feature="serviceDiscussion">
+          <li class="mt-2">
             <a
               class="btn btn-secondary !flex items-center justify-center gap-2"
               href="#discussion"
@@ -391,6 +392,7 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
               Discuss this service
             </a>
           </li>
+          </template>
           {
             documentationUrl && (
               <li class="mt-2">
@@ -467,7 +469,8 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
           }
           {
             webApps.length > 0 && (
-              <li class="mt-2" data-feature-off="linkExplorer" hidden>
+              <template data-feature-off="linkExplorer">
+              <li class="mt-2">
                 <a
                   class="btn btn-primary !flex items-center justify-center gap-2"
                   href={webApps[0].href}
@@ -492,12 +495,14 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
                     </div>
                   )}
               </li>
+              </template>
             )
           }
           {
             notebooks.length > 0 &&
               isFeatureEnabled(Astro.url.href, "jupyterLiteIntegration") && (
-                <li class="mt-2" data-feature-off="linkExplorer" hidden>
+                <template data-feature-off="linkExplorer">
+                <li class="mt-2">
                   <label for="notebook-select" class="sr-only">
                     Open notebook
                   </label>
@@ -521,6 +526,7 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
                     </select>
                   </div>
                 </li>
+                </template>
               )
           }
         </ul>
@@ -534,15 +540,19 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
   // feature flags for static markup are applied here, in the browser.
   import { isFeatureEnabled } from "@/lib/featureflag";
 
-  // Elements are removed (not only hidden) when they don't apply, so the page
-  // has a single variant of each control.
+  // Flag-dependent markup is shipped in <template> elements (invisible to the page
+  // and to queries) and only inserted when it applies.
   const href = window.location.href;
-  const apply = (element: HTMLElement, show: boolean) =>
-    show ? (element.hidden = false) : element.remove();
-  document.querySelectorAll<HTMLElement>("[data-feature]").forEach((element) => {
-    apply(element, isFeatureEnabled(href, element.dataset.feature!));
+  const apply = (template: HTMLTemplateElement, show: boolean) => {
+    if (show) template.replaceWith(template.content);
+    else template.remove();
+  };
+  document.querySelectorAll<HTMLTemplateElement>("template[data-feature]").forEach((template) => {
+    apply(template, isFeatureEnabled(href, template.dataset.feature!));
   });
-  document.querySelectorAll<HTMLElement>("[data-feature-off]").forEach((element) => {
-    apply(element, !isFeatureEnabled(href, element.dataset.featureOff!));
-  });
+  document
+    .querySelectorAll<HTMLTemplateElement>("template[data-feature-off]")
+    .forEach((template) => {
+      apply(template, !isFeatureEnabled(href, template.dataset.featureOff!));
+    });
 </script>
