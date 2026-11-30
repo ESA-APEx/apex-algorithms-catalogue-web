@@ -534,11 +534,15 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
   // feature flags for static markup are applied here, in the browser.
   import { isFeatureEnabled } from "@/lib/featureflag";
 
+  // Elements are removed (not only hidden) when they don't apply, so the page
+  // has a single variant of each control.
   const href = window.location.href;
+  const apply = (element: HTMLElement, show: boolean) =>
+    show ? (element.hidden = false) : element.remove();
   document.querySelectorAll<HTMLElement>("[data-feature]").forEach((element) => {
-    element.hidden = !isFeatureEnabled(href, element.dataset.feature!);
+    apply(element, isFeatureEnabled(href, element.dataset.feature!));
   });
   document.querySelectorAll<HTMLElement>("[data-feature-off]").forEach((element) => {
-    element.hidden = isFeatureEnabled(href, element.dataset.featureOff!);
+    apply(element, !isFeatureEnabled(href, element.dataset.featureOff!));
   });
 </script>
