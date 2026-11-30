@@ -50,7 +50,7 @@ const mockForum = (...routes: Route[]) =>
   }) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
 
 const getTopic = (body: unknown, status = 200): Route => (url, init) =>
-  !init.method && url.pathname === "/t/external_id/my_service.json"
+  !init.method && url.pathname === "/t/external_id/catalogue-my_service.json"
     ? respond(body, status)
     : undefined;
 
@@ -155,7 +155,7 @@ describe("postMessage", () => {
     let created = false;
     const fetcher = mockForum(
       (url, init) =>
-        !init.method && url.pathname === "/t/external_id/my_service.json"
+        !init.method && url.pathname === "/t/external_id/catalogue-my_service.json"
           ? created
             ? respond(topic([post(1, 1, "apex-catalogue"), post(2, 2)]))
             : respond({}, 404)
@@ -181,7 +181,7 @@ describe("postMessage", () => {
       title: "My Service - APEx Service Feedback",
       raw: "Does things.\n\n[Open My Service in the APEx Algorithm Catalogue](https://catalogue.example.org/apps/my_service)",
       category: 5,
-      external_id: "my_service",
+      external_id: "catalogue-my_service",
     });
     const [, userInit] = posts[1];
     expect(userInit.headers).toMatchObject({ "User-Api-Key": "user-key", "User-Api-Client-Id": "client-1" });
@@ -206,7 +206,7 @@ describe("postMessage", () => {
     let lookups = 0;
     const fetcher = mockForum(
       (url, init) =>
-        !init.method && url.pathname === "/t/external_id/my_service.json"
+        !init.method && url.pathname === "/t/external_id/catalogue-my_service.json"
           ? ++lookups === 1
             ? respond({}, 404)
             : respond(topic([post(1, 1, "apex-catalogue")]))

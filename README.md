@@ -68,7 +68,7 @@ To deploy the website, follow these steps:
 
 Each service page shows its APEx User Forum discussion inline. A forum topic is only created when someone posts the first message about a service, so services nobody discusses don't leave empty topics on the forum.
 
-- **Reading** uses the forum's public API through `/api/services/{id}/discussion.json`, cached for one minute. The topic is found through its `external_id`, which is derived from the service ID.
+- **Reading** uses the forum's public API through `/api/services/{id}/discussion.json`, cached for one minute. The topic is found through its `external_id`: the service ID prefixed with `catalogue-` (see `src/lib/discourse-external-id.mjs`).
 - **Posting** uses Discourse [User API Keys](https://meta.discourse.org/t/user-api-keys-specification/48536). The first time visitors post, they are sent to the forum, sign in with their APEx account (the forum uses the same Keycloak realm), and allow the catalogue to post on their behalf. The resulting key only works for that user. It is stored in an encrypted, HTTP-only cookie (sealed with `AUTH_SECRET`) and can be revoked with "Disconnect" or from the user's forum preferences.
 - **Topic creation**: Discourse only accepts `external_id` from a regular API key, so on the first message the catalogue bot (`DISCOURSE_API_USERNAME`) creates the topic in `DISCOURSE_CATEGORY_ID` with a short service description. The visitor's message is then posted as the first reply under their own name. The bot's opening post is not shown inline.
 
