@@ -323,6 +323,7 @@ const costEstimate = algorithm.properties.cost_estimate && algorithm.properties.
           <CostEstimateSideNavItem
             serviceId={algorithm.id}
             costEstimate={costEstimate}
+            hasLicense={!!algorithm.properties.degressive_license_price?.length}
             client:only="react"
           />
           <li>
