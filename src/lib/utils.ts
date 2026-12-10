@@ -49,6 +49,10 @@ export function formatNumber(value: number | null, decimals: number = 2) {
   });
 }
 
+export function formatLicenseNumber(value: number) {
+  return value.toLocaleString("en-US", { maximumSignificantDigits: 6 });
+}
+
 interface LogoRelOptions {
   darkLogo?: boolean;
   useShortTitle?: boolean;

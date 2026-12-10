@@ -22,6 +22,7 @@ import type { Algorithm, DegressiveLicenseTier } from "../../types/models/algori
 import { AlgorithmType } from "../../types/models/algorithm";
 import type { BenchmarkData } from "@/types/models/benchmark";
 import type { BenchmarkScenario } from "@/types/models/benchmark-scenario";
+import { formatLicenseNumber } from "@/lib/utils";
 
 const ExecutionInfoContent = ({
   algorithm,
@@ -352,8 +353,7 @@ const LicensePricingContent = ({
 }: {
   tiers: DegressiveLicenseTier[];
 }) => {
-  const formatNumber = (value: number) =>
-    value.toLocaleString("en-US", { maximumSignificantDigits: 6 });
+  const formatNumber = formatLicenseNumber;
   return (
     <article className="text-gray-300" data-testid="license-pricing">
       <h3 className="text-white mb-2">Degressive license price</h3>

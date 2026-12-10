@@ -454,4 +454,29 @@ test.describe("Detail page tabs", () => {
     await expect(page.getByTestId("benchmark-scenario-0")).toBeVisible();
     await expect(page.getByTestId("benchmark-scenario-1")).toBeVisible();
   });
+
+  test("Should show the degressive license tab with exact prices", async ({
+    page,
+  }) => {
+    await page.goto("/apps/sar_coin");
+
+    const licenseTab = page.getByRole("tab", { name: "License" });
+    await expect(licenseTab).toBeVisible();
+    await licenseTab.click();
+
+    const panel = page.getByRole("tabpanel", { name: "License" });
+    await expect(panel).toBeVisible();
+    const table = page.getByTestId("license-pricing-table");
+    await expect(table).toContainText("0 – 1,000");
+    await expect(table).toContainText("0.0004");
+    await expect(table).toContainText("1,000 – 1,000,000");
+    await expect(table).toContainText("0.12345");
+  });
+
+  test("Should not show the license tab without license data", async ({
+    page,
+  }) => {
+    await page.goto("/apps/worldcereal_crop_type");
+    await expect(page.getByRole("tab", { name: "License" })).toHaveCount(0);
+  });
 });
