@@ -352,7 +352,8 @@ const LicensePricingContent = ({
 }: {
   tiers: DegressiveLicenseTier[];
 }) => {
-  const formatNumber = (value: number) => value.toLocaleString("en-US");
+  const formatNumber = (value: number) =>
+    value.toLocaleString("en-US", { maximumSignificantDigits: 6 });
   return (
     <article className="text-gray-300" data-testid="license-pricing">
       <h3 className="text-white mb-2">Degressive license price</h3>
@@ -579,6 +580,7 @@ export const ExecutionInfoTabs = ({
           <TabsContent
             value="license"
             className="p-6 bg-brand-teal-30/20 rounded-b-md rounded-tr-md"
+            aria-labelledby="license-pricing"
           >
             <LicensePricingContent tiers={licenseTiers!} />
           </TabsContent>
