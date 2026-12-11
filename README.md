@@ -85,6 +85,26 @@ To deploy the website, follow these steps:
 > - Prod url: https://algorithm-catalogue.apex.esa.int/
 > - Dev url: https://algorithm-catalogue.dev.apex.esa.int/
 
+### Web pull request previews
+
+The web PR workflow publishes the prerendered catalogue pages to GitHub Pages.
+Server-only routes and APIs are not available in these static previews. Preview
+builds run without deployment secrets, and publishing is coordinated with the
+existing algorithm catalogue previews.
+
+Previews from forks require a maintainer with write access to review the code
+and comment `/approve-preview <full-head-sha>` on the PR. Approval applies only
+to that commit; pushing another commit requires another approval. GitHub may
+also require Actions approval for a first-time contributor. The previews share
+the `esa-apex.github.io` origin with other projects, so only approve content
+that is safe to run on that origin. The PR comment reports the commit deployed,
+pending approval, errors, or cleanup status. Closing the PR removes its preview.
+
+The shared Pages site is restored from the last deployed workflow artifact
+(retained for 90 days). If it has expired or is unavailable, the workflow fails
+instead of replacing the existing site with an incomplete one; an operator must
+restore the shared site before retrying.
+
 ### APEx User Forum discussions
 
 Each service page shows its APEx User Forum discussion inline. The feature is behind the `serviceDiscussion` feature flag in `src/featureflag.config.ts`: it is enabled on staging and in local development, and disabled on production and preview. When it is off, the section is not shown and the discussion API routes return 404. A forum topic is only created when someone posts the first message about a service, so services nobody discusses don't leave empty topics on the forum.
