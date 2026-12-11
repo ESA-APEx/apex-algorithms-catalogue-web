@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { parse } from "yaml";
 
 const sha = "a".repeat(40);
 const otherSha = "b".repeat(40);
@@ -179,6 +180,39 @@ describe("untrusted preview artifact", () => {
     ]);
     execFileSync("python3", ["scripts/extract-web-preview.py", archive, join(directory, "incoming")], { cwd: root });
     expect(readFileSync(join(directory, "incoming/assets/index.html"), "utf8")).toBe("preview");
+  });
+
+  describe("final deployment check", () => {
+    it.each([
+      ["deploy", "open", sha, true],
+      ["deploy", "open", otherSha, false],
+      ["deploy", "closed", sha, false],
+      ["cleanup", "closed", sha, true],
+      ["cleanup", "open", sha, false],
+    ])("%s with PR %s and head %s", (operation, state, head, current) => {
+      directory = mkdtempSync(join(tmpdir(), "web-preview-test-"));
+      const output = join(directory, "output");
+      const workflow = parse(readFileSync(".github/workflows/web-preview.yml", "utf8"));
+      const steps = workflow.jobs.publish.steps;
+      const recheck = steps.find((step: { id?: string }) => step.id === "recheck");
+      const deploy = steps.find((step: { id?: string }) => step.id === "deployment");
+      expect(deploy.if).toContain("steps.recheck.outputs.current == 'true'");
+      writeFileSync(output, "");
+      writeFileSync(join(directory, "gh"), `#!/bin/bash\nprintf '%s' '${JSON.stringify({ state, head: { sha: head } })}'\n`, { mode: 0o755 });
+      execFileSync("bash", ["-e", "-c", recheck.run], {
+        env: {
+          ...process.env,
+          PATH: `${directory}:${process.env.PATH}`,
+          GITHUB_REPOSITORY: repo,
+          PR_NUMBER: "123",
+          EXPECTED_SHA: sha,
+          OPERATION: operation,
+          RUNNER_TEMP: directory,
+          GITHUB_OUTPUT: output,
+        },
+      });
+      expect(readFileSync(output, "utf8").includes("current=true")).toBe(current);
+    });
   });
 
   it.each(["../escape", "/absolute", "link"])("rejects unsafe entry %s", (entry) => {

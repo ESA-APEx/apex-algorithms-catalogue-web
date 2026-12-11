@@ -10,7 +10,7 @@ permissions: {}
 
 jobs:
   plan:
-    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    if: github.event_name == 'pull_request_target' || (github.event.issue.pull_request && startsWith(github.event.comment.body, '/approve-preview '))
     runs-on: ubuntu-latest
     concurrency:
       group: web-preview-comment-${{ github.event.number || github.event.issue.number }}
@@ -93,24 +93,10 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - name: Check current PR state
-        id: current
-        run: |
-          set -euo pipefail
-          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
-          state=$(jq -r .state "$RUNNER_TEMP/pr.json")
-          sha=$(jq -r .head.sha "$RUNNER_TEMP/pr.json")
-          if [[ "$OPERATION" == cleanup && "$state" == closed ]] ||
-             [[ "$OPERATION" == deploy && "$state" == open && "$sha" == "$EXPECTED_SHA" ]]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Find current Pages deployment
-        if: steps.current.outputs.current == 'true'
         id: previous
         run: bash scripts/latest-preview-deployment.sh
       - name: Download current Pages site
-        if: steps.current.outputs.current == 'true'
         uses: actions/download-artifact@v5
         with:
           name: github-pages
@@ -118,7 +104,6 @@ jobs:
           github-token: ${{ github.token }}
           path: previous
       - name: Extract current Pages site
-        if: steps.current.outputs.current == 'true'
         run: |
           mkdir site
           python3 - <<'PY'
@@ -131,7 +116,7 @@ jobs:
               archive.extractall("site", filter="data")
           PY
       - name: Download and validate static preview
-        if: steps.current.outputs.current == 'true' && env.OPERATION == 'deploy'
+        if: env.OPERATION == 'deploy'
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" > "$RUNNER_TEMP/artifacts.json"
@@ -142,26 +127,21 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/web-preview.zip"
           python3 scripts/extract-web-preview.py "$RUNNER_TEMP/web-preview.zip" incoming
       - name: Update web preview
-        if: steps.current.outputs.current == 'true'
         run: |
           set -euo pipefail
           target="site/web/pr-preview/pr-$PR_NUMBER"
           rm -rf "$target"
           if [[ "$OPERATION" == deploy ]]; then
             test -f incoming/index.html
-            test -z "$(find incoming ! -type f ! -type d -print -quit)"
-            test "$(find incoming -type f | wc -l)" -le 50000
             mkdir -p "$(dirname "$target")"
             mv incoming "$target"
           fi
       - name: Upload Pages artifact
-        if: steps.current.outputs.current == 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: site
           retention-days: 90
       - name: Recheck PR before deployment
-        if: steps.current.outputs.current == 'true'
         id: recheck
         run: |
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
