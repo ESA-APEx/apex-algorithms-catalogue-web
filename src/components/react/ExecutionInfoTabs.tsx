@@ -18,10 +18,11 @@ import {
   TableHeader,
   TableRow,
 } from "./Table";
-import type { Algorithm } from "../../types/models/algorithm";
+import type { Algorithm, DegressiveLicenseTier } from "../../types/models/algorithm";
 import { AlgorithmType } from "../../types/models/algorithm";
 import type { BenchmarkData } from "@/types/models/benchmark";
 import type { BenchmarkScenario } from "@/types/models/benchmark-scenario";
+import { formatLicenseNumber } from "@/lib/utils";
 
 const ExecutionInfoContent = ({
   algorithm,
@@ -347,6 +348,76 @@ const CostAnalysisContent = ({
   );
 };
 
+const LicensePricingContent = ({
+  tiers,
+}: {
+  tiers: DegressiveLicenseTier[];
+}) => {
+  const formatNumber = formatLicenseNumber;
+  return (
+    <article className="text-gray-300" data-testid="license-pricing">
+      <h3 className="text-white mb-2">Degressive license price</h3>
+      <Table
+        className="bg-white bg-opacity-5 rounded-lg mb-6"
+        data-testid="license-pricing-table"
+      >
+        <TableHeader>
+          <TableRow>
+            <TableHead>Area (km²)</TableHead>
+            <TableHead>Price (platform credits / ha)</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {tiers.map((tier) => (
+            <TableRow key={`${tier.min_area_km2}-${tier.max_area_km2}`}>
+              <TableCell>
+                {formatNumber(tier.min_area_km2)} –{" "}
+                {formatNumber(tier.max_area_km2)}
+              </TableCell>
+              <TableCell>{formatNumber(tier.credits_per_ha)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p className="text-sm text-gray-400 mb-4">
+        Each tier applies only to the part of the area that falls inside that
+        range (minimum included, maximum excluded), similar to tax brackets.
+      </p>
+      <h3 className="text-white mb-2">How the license works</h3>
+      <ul className="list-disc pl-5 space-y-2">
+        <li>
+          The first paid run for a specific region is more expensive: it costs
+          the processing cost plus the license fee.
+        </li>
+        <li>
+          The license is time-bound: it starts with that first paid run and is
+          valid for 12 months for that specific region only. It gives the right
+          to use the same algorithm for the licensed geographic area during
+          those 12 months.
+        </li>
+        <li>
+          Repeat runs within the active 12-month license period cost the
+          processing cost only. The license applies to the combination of
+          organization, algorithm and geographic area; all three must match.
+        </li>
+        <li>
+          Additional hectares outside the licensed area are charged using the
+          price tiers above.
+        </li>
+        <li>
+          After 12 months the license is renewed with the next paid run, which
+          again includes a license fee.
+        </li>
+        <li>
+          The processing cost shown in the cost analysis is determined by the
+          benchmarks and is unaffected by the license cost. It only reflects the
+          recurring processing cost.
+        </li>
+      </ul>
+    </article>
+  );
+};
+
 interface ExecutionInfoTabsProps {
   algorithm: Algorithm;
   applicationDetails?: any;
@@ -391,6 +462,9 @@ export const ExecutionInfoTabs = ({
   const hasParameters =
     (applicationDetails && algorithm.type === AlgorithmType.OPENEO) ||
     (!orderUrl && cwlUrl);
+
+  const licenseTiers = algorithm.properties.degressive_license_price;
+  const hasLicense = !!licenseTiers?.length;
 
   const shouldUseTabs = isFeatureEnabled(window.location.href, "costAnalysis");
 
@@ -462,6 +536,15 @@ export const ExecutionInfoTabs = ({
               Cost analysis
             </TabsTrigger>
           ) : null}
+          {hasLicense ? (
+            <TabsTrigger
+              value="license"
+              className="bg-black/10 data-[state=active]:text-white data-[state=active]:bg-brand-teal-30/20"
+              id="license-pricing"
+            >
+              License
+            </TabsTrigger>
+          ) : null}
         </TabsList>
 
         <TabsContent
@@ -491,6 +574,15 @@ export const ExecutionInfoTabs = ({
               serviceId={algorithm.id}
               scenarios={benchmarkScenarios}
             />
+          </TabsContent>
+        ) : null}
+        {hasLicense ? (
+          <TabsContent
+            value="license"
+            className="p-6 bg-brand-teal-30/20 rounded-b-md rounded-tr-md"
+            aria-labelledby="license-pricing"
+          >
+            <LicensePricingContent tiers={licenseTiers!} />
           </TabsContent>
         ) : null}
       </Tabs>

@@ -3,6 +3,7 @@ import path from "path";
 
 modifySarCoinJson();
 createPrivateAlgorithm();
+addDegressiveLicensePrice();
 
 function modifySarCoinJson() {
   console.log("Modifying sar_coin.json...");
@@ -40,4 +41,20 @@ function createPrivateAlgorithm() {
 
   fs.writeFileSync(filePath, JSON.stringify(jsonData, null, 2), "utf-8");
   console.log("Creation of private algorithm complete ✅.");
+}
+
+function addDegressiveLicensePrice() {
+  console.log("Adding degressive license price to sar_coin.json...");
+  const filePath = path.resolve(
+    "./contents/apex_algorithms/algorithm_catalog/terradue/sar_coin/records/sar_coin.json",
+  );
+  const jsonData = JSON.parse(fs.readFileSync(filePath, "utf-8"));
+
+  jsonData.properties.degressive_license_price = [
+    { min_area_km2: 0, max_area_km2: 1000, credits_per_ha: 0.0004 },
+    { min_area_km2: 1000, max_area_km2: 1000000, credits_per_ha: 0.12345 },
+  ];
+
+  fs.writeFileSync(filePath, JSON.stringify(jsonData, null, 2), "utf-8");
+  console.log("Degressive license price added ✅.");
 }

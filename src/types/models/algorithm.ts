@@ -23,6 +23,12 @@ export interface Algorithm {
   links: Link[];
 }
 
+export interface DegressiveLicenseTier {
+  min_area_km2: number;
+  max_area_km2: number;
+  credits_per_ha: number;
+}
+
 export interface Properties {
   created: string;
   updated: string;
@@ -31,6 +37,7 @@ export interface Properties {
   description: string;
   cost_estimate: number;
   cost_unit: string;
+  degressive_license_price?: DegressiveLicenseTier[];
   keywords: string[];
   language: Language;
   languages: Language2[];

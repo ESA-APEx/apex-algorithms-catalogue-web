@@ -5,6 +5,7 @@ import {
   removeStripes,
   linkTo,
   generateUniqueOptions,
+  formatLicenseNumber,
 } from "./utils";
 
 // Mock BASE_PATH for linkTo tests
@@ -114,6 +115,24 @@ describe("Utility Functions", () => {
         { label: "banana", value: "banana" },
       ];
       expect(generateUniqueOptions(input)).toEqual(expected);
+    });
+  });
+
+  describe("formatLicenseNumber", () => {
+    it("should preserve small prices instead of rounding to zero", () => {
+      expect(formatLicenseNumber(0.0004)).toBe("0.0004");
+    });
+
+    it("should preserve significant digits of fractional prices", () => {
+      expect(formatLicenseNumber(0.12345)).toBe("0.12345");
+    });
+
+    it("should add thousands separators to tier boundaries", () => {
+      expect(formatLicenseNumber(1000000)).toBe("1,000,000");
+    });
+
+    it("should limit output to 6 significant digits", () => {
+      expect(formatLicenseNumber(0.123456789)).toBe("0.123457");
     });
   });
 });
