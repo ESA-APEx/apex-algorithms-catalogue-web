@@ -1,0 +1,224 @@
+name: Deploy web PR preview
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request_target' || github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    concurrency:
+      group: web-preview-comment-${{ github.event.number || github.event.issue.number }}
+      queue: max
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    outputs:
+      operation: ${{ steps.plan.outputs.operation }}
+      pr: ${{ steps.plan.outputs.pr }}
+      sha: ${{ steps.plan.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Determine preview operation
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/web-preview-plan.sh
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.operation == 'deploy'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+      - name: Build static preview without secrets
+        env:
+          BUILD_TARGET: preview
+          PUBLIC_PREVIEW_BASE_URL: https://esa-apex.github.io
+          PUBLIC_PREVIEW_BASE_PATH: /apex-algorithms-catalogue-web/web
+          PR_NUMBER: ${{ needs.plan.outputs.pr }}
+        run: |
+          npm ci
+          npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-preview
+          path: dist/client
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    needs: [plan, build]
+    if: always() && (needs.plan.outputs.operation == 'cleanup' || (needs.plan.outputs.operation == 'deploy' && needs.build.result == 'success'))
+    runs-on: ubuntu-latest
+    concurrency:
+      group: preview-deployment
+      queue: max
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      deployed: ${{ steps.deployment.outcome }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_NUMBER: ${{ needs.plan.outputs.pr }}
+      EXPECTED_SHA: ${{ needs.plan.outputs.sha }}
+      OPERATION: ${{ needs.plan.outputs.operation }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Check current PR state
+        id: current
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          state=$(jq -r .state "$RUNNER_TEMP/pr.json")
+          sha=$(jq -r .head.sha "$RUNNER_TEMP/pr.json")
+          if [[ "$OPERATION" == cleanup && "$state" == closed ]] ||
+             [[ "$OPERATION" == deploy && "$state" == open && "$sha" == "$EXPECTED_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Find current Pages deployment
+        if: steps.current.outputs.current == 'true'
+        id: previous
+        run: bash scripts/latest-preview-deployment.sh
+      - name: Download current Pages site
+        if: steps.current.outputs.current == 'true'
+        uses: actions/download-artifact@v5
+        with:
+          name: github-pages
+          run-id: ${{ steps.previous.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: previous
+      - name: Extract current Pages site
+        if: steps.current.outputs.current == 'true'
+        run: |
+          mkdir site
+          python3 - <<'PY'
+          import pathlib, tarfile
+          with tarfile.open("previous/artifact.tar") as archive:
+              for member in archive.getmembers():
+                  path = pathlib.PurePosixPath(member.name)
+                  if path.is_absolute() or ".." in path.parts or not (member.isfile() or member.isdir()):
+                      raise ValueError(f"Unsafe Pages artifact entry: {member.name}")
+              archive.extractall("site", filter="data")
+          PY
+      - name: Download and validate static preview
+        if: steps.current.outputs.current == 'true' && env.OPERATION == 'deploy'
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" > "$RUNNER_TEMP/artifacts.json"
+          size=$(jq -r '.artifacts[] | select(.name == "web-preview" and .expired == false) | .size_in_bytes' "$RUNNER_TEMP/artifacts.json")
+          id=$(jq -r '.artifacts[] | select(.name == "web-preview" and .expired == false) | .id' "$RUNNER_TEMP/artifacts.json")
+          [[ "$size" =~ ^[0-9]+$ && "$size" -le 536870912 ]]
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/web-preview.zip"
+          python3 scripts/extract-web-preview.py "$RUNNER_TEMP/web-preview.zip" incoming
+      - name: Update web preview
+        if: steps.current.outputs.current == 'true'
+        run: |
+          set -euo pipefail
+          target="site/web/pr-preview/pr-$PR_NUMBER"
+          rm -rf "$target"
+          if [[ "$OPERATION" == deploy ]]; then
+            test -f incoming/index.html
+            test -z "$(find incoming ! -type f ! -type d -print -quit)"
+            test "$(find incoming -type f | wc -l)" -le 50000
+            mkdir -p "$(dirname "$target")"
+            mv incoming "$target"
+          fi
+      - name: Upload Pages artifact
+        if: steps.current.outputs.current == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+          retention-days: 90
+      - name: Recheck PR before deployment
+        if: steps.current.outputs.current == 'true'
+        id: recheck
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          state=$(jq -r .state "$RUNNER_TEMP/pr.json")
+          sha=$(jq -r .head.sha "$RUNNER_TEMP/pr.json")
+          if [[ "$OPERATION" == cleanup && "$state" == closed ]] ||
+             [[ "$OPERATION" == deploy && "$state" == open && "$sha" == "$EXPECTED_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Deploy to GitHub Pages
+        if: steps.recheck.outputs.current == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  report:
+    needs: [plan, build, publish]
+    if: always() && (needs.plan.outputs.operation == 'deploy' || needs.plan.outputs.operation == 'cleanup')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: web-preview-comment-${{ github.event.number || github.event.issue.number }}
+      queue: max
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Report preview status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.plan.outputs.pr }}
+          EXPECTED_SHA: ${{ needs.plan.outputs.sha }}
+          OPERATION: ${{ needs.plan.outputs.operation }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          PUBLISH_RESULT: ${{ needs.publish.result }}
+          DEPLOYED: ${{ needs.publish.outputs.deployed }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$RUNNER_TEMP/pr.json"
+          state=$(jq -r .state "$RUNNER_TEMP/pr.json")
+          sha=$(jq -r .head.sha "$RUNNER_TEMP/pr.json")
+          if [[ "$OPERATION" == deploy && ( "$state" != open || "$sha" != "$EXPECTED_SHA" ) ]] ||
+             [[ "$OPERATION" == cleanup && "$state" != closed ]]; then
+            exit 0
+          fi
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$BUILD_RESULT" == failure || "$BUILD_RESULT" == cancelled || "$PUBLISH_RESULT" == failure || "$PUBLISH_RESULT" == cancelled ]]; then
+            PREVIEW_MESSAGE="Static preview $OPERATION failed for commit \`$EXPECTED_SHA\`. [View the workflow]($run_url). Any earlier preview is not current."
+          elif [[ "$DEPLOYED" == success && "$OPERATION" == cleanup ]]; then
+            PREVIEW_MESSAGE="The static preview has been removed."
+          elif [[ "$DEPLOYED" == success ]]; then
+            PREVIEW_MESSAGE="Static preview for commit \`$EXPECTED_SHA\`: https://esa-apex.github.io/apex-algorithms-catalogue-web/web/pr-preview/pr-$PR_NUMBER/"
+          else
+            exit 0
+          fi
+          export PREVIEW_MESSAGE
+          bash scripts/web-preview-comment.sh
