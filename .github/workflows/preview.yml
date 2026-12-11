@@ -22,6 +22,7 @@ permissions:
 concurrency:
   group: preview-deployment
   cancel-in-progress: false
+  queue: max
 
 jobs:
   build-homepage:
@@ -81,13 +82,7 @@ jobs:
           path: homepage-build
       - name: Get latest successful workflow run ID
         id: get-latest-run
-        run: |
-          WORKFLOW_ID=$(gh api \
-            -H "Accept: application/vnd.github+json" \
-            repos/${{ github.repository }}/actions/workflows/preview.yml/runs \
-            --jq '.workflow_runs[] | select(.conclusion == "success") | .id' \
-            | head -n 1)
-          echo "run_id=$WORKFLOW_ID" >> "$GITHUB_OUTPUT"
+        run: bash scripts/latest-preview-deployment.sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Download current preview site
@@ -104,6 +99,8 @@ jobs:
       - name: Merge new preview site with current preview site
         run: |
           # Copy the PR-specific content
+          mkdir -p preview/pr-preview
+          rm -rf "preview/pr-preview/pr-${PR_NUMBER}"
           cp -r preview/new/* preview/pr-preview
 
           # Copy the homepage build to replace the main index.html
@@ -154,13 +151,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Get latest successful workflow run ID
         id: get-latest-run
-        run: |
-          WORKFLOW_ID=$(gh api \
-            -H "Accept: application/vnd.github+json" \
-            repos/${{ github.repository }}/actions/workflows/preview.yml/runs \
-            --jq '.workflow_runs[] | select(.conclusion == "success") | .id' \
-            | head -n 1)
-          echo "run_id=$WORKFLOW_ID" >> "$GITHUB_OUTPUT"
+        run: bash scripts/latest-preview-deployment.sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Download current preview site
